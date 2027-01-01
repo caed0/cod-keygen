@@ -779,7 +779,7 @@ impl eframe::App for App {
                                     );
                                 });
 
-                                let drag_width = (ui.available_width() - 58.0).max(0.0);
+                                let drag_width = (ui.available_width() - 62.0).max(0.0);
                                 let drag = ui.allocate_response(
                                     egui::vec2(drag_width, 34.0),
                                     egui::Sense::click_and_drag(),
