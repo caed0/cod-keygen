@@ -1,0 +1,12 @@
+[package]
+name = "cod-keygen"
+version = "1.0.0"
+edition = "2021"
+description = "A small desktop key generator for classic Call of Duty games"
+license = "MIT"
+
+[dependencies]
+arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+eframe = { version = "0.32.3", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+getrandom = "0.3"
+image = { version = "0.25", default-features = false, features = ["png"] }
