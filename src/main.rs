@@ -128,12 +128,15 @@ fn parse_game(value: &str) -> Option<Game> {
 enum CliCommand {
     Help,
     ListGames,
-    Generate(Game),
+    ListVersions(Game),
+    Generate { game: Game, version: &'static str },
 }
 
 fn parse_cli_args(args: &[String]) -> Result<CliCommand, String> {
     let mut game = None;
+    let mut version = None;
     let mut list_games = false;
+    let mut list_versions = false;
     let mut show_help = false;
     let mut index = 0;
 
@@ -141,6 +144,7 @@ fn parse_cli_args(args: &[String]) -> Result<CliCommand, String> {
         match args[index].as_str() {
             "--help" | "-h" => show_help = true,
             "--list-games" => list_games = true,
+            "--list-versions" | "--list-version" => list_versions = true,
             "--game" | "-g" => {
                 index += 1;
                 let value = args
@@ -151,12 +155,23 @@ fn parse_cli_args(args: &[String]) -> Result<CliCommand, String> {
                         .ok_or_else(|| format!("Unknown game '{value}'. Use --list-games."))?,
                 );
             }
+            "--version" | "-V" => {
+                index += 1;
+                version = Some(
+                    args.get(index)
+                        .ok_or_else(|| "Missing version after --version.".to_owned())?
+                        .as_str(),
+                );
+            }
             option if option.starts_with("--game=") => {
                 let value = &option["--game=".len()..];
                 game = Some(
                     parse_game(value)
                         .ok_or_else(|| format!("Unknown game '{value}'. Use --list-games."))?,
                 );
+            }
+            option if option.starts_with("--version=") => {
+                version = Some(&option["--version=".len()..]);
             }
             option => return Err(format!("Unknown option '{option}'. Use --help.")),
         }
@@ -167,13 +182,41 @@ fn parse_cli_args(args: &[String]) -> Result<CliCommand, String> {
         return Ok(CliCommand::Help);
     }
     if list_games {
-        if game.is_some() {
-            return Err("--list-games cannot be combined with --game.".to_owned());
+        if game.is_some() || list_versions || version.is_some() {
+            return Err("--list-games cannot be combined with game or version options.".to_owned());
         }
         return Ok(CliCommand::ListGames);
     }
-    game.map(CliCommand::Generate)
-        .ok_or_else(|| "Choose a game with --game <name>. Use --list-games to see options.".into())
+    let game = game.ok_or_else(|| {
+        if list_versions {
+            "Choose a game with --game <name> to list its versions.".to_owned()
+        } else {
+            "Choose a game with --game <name>. Use --list-games to see options.".to_owned()
+        }
+    })?;
+    if list_versions {
+        if version.is_some() {
+            return Err("--list-versions cannot be combined with --version.".to_owned());
+        }
+        return Ok(CliCommand::ListVersions(game));
+    }
+
+    let version = match version {
+        Some(value) => game
+            .versions()
+            .iter()
+            .copied()
+            .find(|supported| *supported == value)
+            .ok_or_else(|| {
+                format!(
+                    "Unknown version '{value}' for {}. Use --list-versions --game {}.",
+                    game.name(),
+                    game.cli_id()
+                )
+            })?,
+        None => game.versions()[0],
+    };
+    Ok(CliCommand::Generate { game, version })
 }
 
 fn execute_cli(args: &[String], output: &mut impl Write) -> Result<(), String> {
@@ -183,13 +226,16 @@ fn execute_cli(args: &[String], output: &mut impl Write) -> Result<(), String> {
             "CoD Keygen by Caedo\n\
                  Generate a key in the command line.\n\n\
                  Usage:\n\
-                   cod-keygen-by-caedo --game <name>\n\
-                   cod-keygen-by-caedo --list-games\n\
-                   cod-keygen-by-caedo --help\n\n\
+                   cod-keygen --game <name> [--version <version>]\n\
+                   cod-keygen --list-versions --game <name>\n\
+                   cod-keygen --list-games\n\
+                   cod-keygen --help\n\n\
                  Options:\n\
                    -g, --game <name>  Game short name or game ID\n\
-                       --list-games   List supported games\n\
-                   -h, --help         Show this help"
+                   -V, --version <version>  Supported patch version (defaults to first)\n\
+                       --list-versions      List versions (requires --game)\n\
+                       --list-games         List supported games\n\
+                   -h, --help               Show this help"
         )
         .map_err(|error| format!("Could not write help text: {error}")),
         CliCommand::ListGames => {
@@ -205,7 +251,18 @@ fn execute_cli(args: &[String], output: &mut impl Write) -> Result<(), String> {
             }
             Ok(())
         }
-        CliCommand::Generate(game) => {
+        CliCommand::ListVersions(game) => {
+            for version in game.versions() {
+                writeln!(output, "{version}").map_err(|error| {
+                    format!("Could not list versions for {}: {error}", game.name())
+                })?;
+            }
+            Ok(())
+        }
+        CliCommand::Generate {
+            game,
+            version: _version,
+        } => {
             let key = generate_key_with(game, getrandom::fill)
                 .map_err(|error| format!("Could not generate a key: {error}"))?;
             writeln!(output, "{key}").map_err(|error| format!("Could not write key: {error}"))
@@ -890,24 +947,22 @@ impl eframe::App for App {
                                 }
                             });
 
-                            ui.add_space(4.0);
-                            let (status_color, status_text) = if status.is_empty() {
-                                (MUTED, "")
-                            } else if status.starts_with("Could not") {
-                                (DANGER, status.as_str())
-                            } else {
-                                (SUCCESS, status.as_str())
-                            };
-                            ui.add_sized(
-                                [ui.available_width(), 16.0],
-                                egui::Label::new(
-                                    egui::RichText::new(status_text)
-                                        .size(11.0)
-                                        .color(status_color),
-                                )
-                                .halign(egui::Align::Center)
-                                .truncate(),
-                            );
+                            if !status.is_empty() {
+                                ui.add_space(4.0);
+                                let status_color = if status.starts_with("Could not") {
+                                    DANGER
+                                } else {
+                                    SUCCESS
+                                };
+                                ui.add_sized(
+                                    [ui.available_width(), 16.0],
+                                    egui::Label::new(
+                                        egui::RichText::new(&status).size(11.0).color(status_color),
+                                    )
+                                    .halign(egui::Align::Center)
+                                    .truncate(),
+                                );
+                            }
                             ui.add_space((ui.available_height() - 14.0).max(4.0));
                             ui.label(
                                 egui::RichText::new(format!("by caedo · v{APP_VERSION}"))
@@ -1009,8 +1064,8 @@ fn attach_parent_console() -> io::Result<()> {
 fn run_gui() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([390.0, 380.0])
-            .with_min_inner_size([390.0, 380.0])
+            .with_inner_size([390.0, 330.0])
+            .with_min_inner_size([390.0, 330.0])
             .with_resizable(false)
             .with_decorations(false)
             .with_transparent(true),
@@ -1162,6 +1217,63 @@ mod tests {
     }
 
     #[test]
+    fn cli_selects_supported_versions_and_defaults_to_the_first() {
+        match parse_cli_args(&[
+            "--version=1.2".to_owned(),
+            "--game".to_owned(),
+            "cod2".to_owned(),
+        ])
+        .unwrap()
+        {
+            CliCommand::Generate { game, version } => {
+                assert_eq!(game, Game::Cod2);
+                assert_eq!(version, "1.2");
+            }
+            _ => panic!("Expected a key-generation command"),
+        }
+
+        match parse_cli_args(&["--game".to_owned(), "cod2".to_owned()]).unwrap() {
+            CliCommand::Generate { game, version } => {
+                assert_eq!(game, Game::Cod2);
+                assert_eq!(version, "1.0");
+            }
+            _ => panic!("Expected a key-generation command"),
+        }
+    }
+
+    #[test]
+    fn cli_lists_versions_for_a_required_game() {
+        let args = vec![
+            "--list-version".to_owned(),
+            "--game".to_owned(),
+            "cod2".to_owned(),
+        ];
+        let mut output = Vec::new();
+        execute_cli(&args, &mut output).unwrap();
+        assert_eq!(String::from_utf8(output).unwrap(), "1.0\n1.01\n1.2\n1.3\n");
+        assert!(parse_cli_args(&["--list-versions".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn cli_rejects_unknown_or_incompatible_version_options() {
+        assert!(parse_cli_args(&[
+            "--game".to_owned(),
+            "cod2".to_owned(),
+            "--version".to_owned(),
+            "9.9".to_owned(),
+        ])
+        .is_err());
+        assert!(parse_cli_args(&[
+            "--game".to_owned(),
+            "cod2".to_owned(),
+            "--list-versions".to_owned(),
+            "--version".to_owned(),
+            "1.2".to_owned(),
+        ])
+        .is_err());
+    }
+
+    #[test]
     fn cli_prints_a_single_valid_key() {
         let args = vec!["--game".to_owned(), "cod2".to_owned()];
         let mut output = Vec::new();
@@ -1186,6 +1298,7 @@ mod tests {
     fn cli_requires_a_supported_game() {
         assert!(parse_cli_args(&[]).is_err());
         assert!(parse_cli_args(&["--game".to_owned(), "unknown".to_owned()]).is_err());
+        assert!(parse_cli_args(&["--version".to_owned(), "1.2".to_owned()]).is_err());
         assert!(parse_cli_args(&["--not-an-option".to_owned()]).is_err());
     }
 }

@@ -40,16 +40,23 @@ output. Without arguments, it continues to open the desktop app.
 
 ```sh
 ./target/release/cod-keygen --game cod2
+./target/release/cod-keygen --game cod2 --version 1.2
+./target/release/cod-keygen --list-versions --game cod2
 ./target/release/cod-keygen --game waw
 ./target/release/cod-keygen --list-games
 ```
 
-On Windows, run `cod-keygen.exe --game cod2` from Command Prompt or
-PowerShell. Game names accept the short aliases `cod`, `uo`, `cod2`, `cod4`,
-and `waw`, their game IDs (`IW1`, `IW1E`, `IW2`, `IW3`, `T4`), or the full
-game names. Use `--help` for the options. CLI output is just the key, making it
-easy to capture or pipe into another command. Generated codes are not retail
-licenses and may not be accepted by online services.
+`--version` validates and selects a supported patch version for the game;
+without it, the first listed version is used. Use
+`--list-versions --game <name>` to print the available versions;
+`--list-version` is also accepted.
+Versions of a game share its key-generation algorithm, so CLI output remains
+just the key. On Windows, run `cod-keygen.exe` with the same options from
+Command Prompt or PowerShell. Game names accept the short aliases `cod`, `uo`,
+`cod2`, `cod4`, and `waw`, their game IDs (`IW1`, `IW1E`, `IW2`, `IW3`, `T4`),
+or the full game names. Use `--help` for the options. CLI output is easy to
+capture or pipe into another command. Generated codes are not retail licenses
+and may not be accepted by online services.
 
 ## 1. What is this?
 
