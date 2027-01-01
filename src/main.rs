@@ -1064,8 +1064,8 @@ fn attach_parent_console() -> io::Result<()> {
 fn run_gui() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([390.0, 330.0])
-            .with_min_inner_size([390.0, 330.0])
+            .with_inner_size([390.0, 340.0])
+            .with_min_inner_size([390.0, 340.0])
             .with_resizable(false)
             .with_decorations(false)
             .with_transparent(true),
