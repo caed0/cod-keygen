@@ -33,6 +33,7 @@
       --success: #74cf99;
       --danger: #eb857e;
       --radius: 9px;
+      --control-height: 40px;
       --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     }
 
@@ -154,7 +155,8 @@
       min-width: 0;
     }
 
-    .field label {
+    .field label,
+    .field-label {
       color: var(--muted);
       font-size: 11px;
       font-weight: 600;
@@ -172,7 +174,7 @@
     select,
     .picker-trigger {
       width: 100%;
-      height: 40px;
+      height: var(--control-height);
       padding: 0 32px 0 11px;
       text-align: left;
       background-color: var(--control);
@@ -272,8 +274,8 @@
       display: flex;
       align-items: center;
       gap: 4px;
-      min-height: 54px;
-      padding: 6px 7px;
+      height: var(--control-height);
+      padding: 2px 7px;
       border: 1px solid var(--line);
       border-radius: var(--radius);
       background: var(--control);
@@ -283,7 +285,7 @@
       flex: 1 1 0;
       width: 0;
       min-width: 0;
-      height: 38px;
+      height: calc(var(--control-height) - 6px);
       padding: 0;
       border: 0;
       border-radius: 5px;
@@ -303,15 +305,16 @@
     }
 
     .key span {
-      color: var(--muted);
-      font-size: 11px;
+      flex: 0 0 7px;
+      height: 1px;
+      background: var(--muted);
     }
 
     .copy-control {
       position: relative;
       flex: 0 0 32px;
       width: 32px;
-      height: 34px;
+      height: calc(var(--control-height) - 6px);
       padding: 0;
       border: 0;
       background: transparent;
@@ -355,7 +358,7 @@
     }
 
     .actions button {
-      height: 40px;
+      height: var(--control-height);
       padding: 0 12px;
       background: var(--control);
       cursor: pointer;
@@ -386,41 +389,47 @@
     .status.error { color: var(--danger); }
     .status:empty { display: none; }
 
-    .theme {
-      display: flex;
-      align-self: center;
-      margin-top: -6px;
-      gap: 3px;
-      padding: 3px;
+    .theme-toggle {
+      flex: 0 0 34px;
+      margin-left: auto;
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      padding: 0;
       border: 1px solid var(--line);
-      border-radius: 999px;
-      background: var(--control);
-      font-size: 11px;
-    }
-
-    .theme label {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      height: 25px;
-      padding: 0 10px;
-      border-radius: 999px;
-      color: var(--muted);
+      border-radius: 50%;
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 4px 14px #0002;
       cursor: pointer;
     }
 
-    .theme input:checked + label {
-      background: var(--soft);
-      color: var(--text);
+    .theme-toggle:hover { background: var(--soft); }
+
+    .theme-toggle svg {
+      width: 19px;
+      height: 19px;
+      fill: none;
+      stroke: currentColor;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-width: 1.7;
     }
 
-    .theme input:focus-visible + label {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+    .theme-toggle .icon-sun { display: block; }
+    .theme-toggle .icon-moon { display: none; }
+
+    :root[data-theme="light"] .theme-toggle .icon-sun { display: none; }
+    :root[data-theme="light"] .theme-toggle .icon-moon { display: block; }
+
+    @media (prefers-color-scheme: light) {
+      :root:not([data-theme]) .theme-toggle .icon-sun { display: none; }
+      :root:not([data-theme]) .theme-toggle .icon-moon { display: block; }
     }
 
     .app-meta {
-      margin: -10px 0 0;
+      margin: 4px 0 0;
       color: var(--muted);
       text-align: center;
       font-size: 11px;
@@ -471,7 +480,7 @@
       .selects { grid-template-columns: minmax(0, 1fr) 76px; }
       .key { gap: 2px; padding-inline: 5px; }
       .key input { font-size: 11px; }
-      .key span { font-size: 9px; }
+      .key span { flex-basis: 5px; }
     }
   </style>
 </head>
@@ -483,6 +492,15 @@
         <h1 id="title">CoD 1.1 Keygen</h1>
         <p class="tagline">Generate a valid key for your game</p>
       </div>
+      <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle light and dark theme" title="Toggle light and dark theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"></path>
+        </svg>
+      </button>
     </header>
 
     <form id="keygen" autocomplete="off" novalidate>
@@ -524,17 +542,18 @@
         </div>
       </div>
 
-      <fieldset>
+      <fieldset class="field">
         <legend class="visually-hidden">Key</legend>
+        <span class="field-label" aria-hidden="true">Key</span>
         <div class="key">
           <input type="text" name="block1" aria-label="Block 1 of 5" readonly placeholder="····">
-          <span aria-hidden="true">–</span>
+          <span aria-hidden="true"></span>
           <input type="text" name="block2" aria-label="Block 2 of 5" readonly placeholder="····">
-          <span aria-hidden="true">–</span>
+          <span aria-hidden="true"></span>
           <input type="text" name="block3" aria-label="Block 3 of 5" readonly placeholder="····">
-          <span aria-hidden="true">–</span>
+          <span aria-hidden="true"></span>
           <input type="text" name="block4" aria-label="Block 4 of 5" readonly placeholder="····">
-          <span aria-hidden="true">–</span>
+          <span aria-hidden="true"></span>
           <input type="text" name="block5" aria-label="Block 5 of 5" readonly placeholder="····">
           <button type="button" id="copy" class="copy-control" aria-label="Copy key to clipboard" title="Copy key" disabled>Copy</button>
         </div>
@@ -548,16 +567,7 @@
       <p id="status" class="status" role="status" aria-live="polite"></p>
     </form>
 
-    <fieldset class="theme">
-      <legend class="visually-hidden">Theme</legend>
-      <input type="radio" name="theme" id="theme-auto" value="auto" class="visually-hidden" checked>
-      <label for="theme-auto">Auto</label>
-      <input type="radio" name="theme" id="theme-light" value="light" class="visually-hidden">
-      <label for="theme-light">Light</label>
-      <input type="radio" name="theme" id="theme-dark" value="dark" class="visually-hidden">
-      <label for="theme-dark">Dark</label>
-    </fieldset>
-    <p class="app-meta">by caedo · v1.0.0</p>
+    <p class="app-meta">v1.0.0</p>
   </main>
 
   <footer class="site-footer">
@@ -692,6 +702,12 @@
         statusTimer = setTimeout(function () { status.textContent = ''; }, 4000);
       }
 
+      function clearStatus() {
+        status.textContent = '';
+        status.classList.remove('error');
+        clearTimeout(statusTimer);
+      }
+
       function keyString() {
         return blocks.map(function (b) { return b.value; }).join('-');
       }
@@ -812,6 +828,7 @@
         blocks.forEach(function (b) { b.value = ''; });
         keyGame = null;
         updateCopy();
+        clearStatus();
       }
 
       function onGameChange() {
@@ -819,9 +836,7 @@
         onVersionChange();
         // Each game uses its own alphabet, so keys are not shared between games.
         if (keyGame && keyGame !== game.value) {
-          var from = GAMES[keyGame].name;
           clearKey();
-          setStatus('Key cleared: ' + from + ' keys do not work in ' + GAMES[game.value].name + '.');
         }
       }
 
@@ -847,12 +862,11 @@
         blocks.forEach(function (b, i) { b.value = parts[i]; });
         keyGame = game.value;
         updateCopy();
-        setStatus('New key generated.');
+        clearStatus();
       });
 
       document.getElementById('clear').addEventListener('click', function () {
         clearKey();
-        setStatus('Key cleared.');
       });
 
       game.addEventListener('change', function () {
@@ -974,20 +988,27 @@
 
       // Theme switcher
       var root = document.documentElement;
-      var saved = root.dataset.theme || 'auto';
-      var radio = document.getElementById('theme-' + saved);
-      if (radio) radio.checked = true;
-
-      document.querySelectorAll('input[name="theme"]').forEach(function (r) {
-        r.addEventListener('change', function () {
-          if (r.value === 'auto') {
-            delete root.dataset.theme;
-          } else {
-            root.dataset.theme = r.value;
-          }
-          try { localStorage.setItem('theme', r.value); } catch (e) {}
-        });
+      var themeToggle = document.getElementById('theme-toggle');
+      var prefersLight = window.matchMedia('(prefers-color-scheme: light)');
+      function isDarkTheme() {
+        return root.dataset.theme ? root.dataset.theme === 'dark' : !prefersLight.matches;
+      }
+      function syncThemeToggle() {
+        var nextTheme = isDarkTheme() ? 'light' : 'dark';
+        var label = 'Switch to ' + nextTheme + ' mode';
+        themeToggle.setAttribute('aria-label', label);
+        themeToggle.title = label;
+      }
+      themeToggle.addEventListener('click', function () {
+        var nextTheme = isDarkTheme() ? 'light' : 'dark';
+        root.dataset.theme = nextTheme;
+        try { localStorage.setItem('theme', nextTheme); } catch (e) {}
+        syncThemeToggle();
       });
+      prefersLight.addEventListener('change', function () {
+        if (!root.dataset.theme) syncThemeToggle();
+      });
+      syncThemeToggle();
 
       readUrl();
       syncGamePicker();

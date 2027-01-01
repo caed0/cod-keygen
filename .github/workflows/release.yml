@@ -5,6 +5,12 @@ on:
     tags:
       - "v*"
       - "[0-9]*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to update
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -107,8 +113,10 @@ jobs:
       - name: Publish release and attach packages
         uses: softprops/action-gh-release@v3.1.1
         with:
-          name: CoD Keygen ${{ github.ref_name }}
+          name: CoD Keygen ${{ inputs.release_tag || github.ref_name }}
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
           generate_release_notes: true
+          overwrite_files: true
           files: |
             release-assets/*
             cod-keygen.html

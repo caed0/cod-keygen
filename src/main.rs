@@ -6,6 +6,10 @@ use std::time::{Duration, Instant};
 
 const TITLE: &str = "CoD Keygen";
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+const CONTROL_HEIGHT: f32 = 40.0;
+const PICKER_FIELD_HEIGHT: f32 = 62.0;
+const FIELD_LABEL_HEIGHT: f32 = 14.0;
+const KEY_CONTENT_HEIGHT: f32 = 34.0;
 const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(15, 19, 25);
 const SURFACE: egui::Color32 = egui::Color32::from_rgb(25, 31, 40);
 const CONTROL: egui::Color32 = egui::Color32::from_rgb(19, 24, 32);
@@ -223,7 +227,7 @@ fn execute_cli(args: &[String], output: &mut impl Write) -> Result<(), String> {
     match parse_cli_args(args)? {
         CliCommand::Help => writeln!(
             output,
-            "CoD Keygen by Caedo\n\
+            "CoD Keygen\n\
                  Generate a key in the command line.\n\n\
                  Usage:\n\
                    cod-keygen --game <name> [--version <version>]\n\
@@ -390,8 +394,6 @@ impl App {
 
     fn select_game(&mut self, game: Game) {
         if self.game != game {
-            let previous_game = self.game;
-            let had_key = !self.key.is_empty();
             if !game.versions().contains(&self.version.as_str()) {
                 self.version = game.versions()[0].to_owned();
             }
@@ -399,17 +401,8 @@ impl App {
             self.key.clear();
             self.game_icon = None;
             self.game_icon_error = None;
-            if had_key {
-                self.status = format!(
-                    "Key cleared: {} keys do not work in {}.",
-                    previous_game.title_name(),
-                    game.title_name()
-                );
-                self.status_expires_at = Some(Instant::now() + Duration::from_secs(4));
-            } else {
-                self.status.clear();
-                self.status_expires_at = None;
-            }
+            self.status.clear();
+            self.status_expires_at = None;
         }
         self.game_dropdown_open = false;
         self.version_dropdown_open = false;
@@ -424,16 +417,16 @@ impl App {
 
     fn clear(&mut self) {
         self.key.clear();
-        self.status = "Key cleared.".to_owned();
-        self.status_expires_at = Some(Instant::now() + Duration::from_secs(4));
+        self.status.clear();
+        self.status_expires_at = None;
     }
 
     fn generate(&mut self) {
         match generate_key_with(self.game, getrandom::fill) {
             Ok(key) => {
                 self.key = key;
-                self.status = "New key generated.".to_owned();
-                self.status_expires_at = Some(Instant::now() + Duration::from_secs(4));
+                self.status.clear();
+                self.status_expires_at = None;
             }
             Err(error) => {
                 self.key.clear();
@@ -469,7 +462,7 @@ fn picker_button(
     id: egui::Id,
     expanded: bool,
 ) -> egui::Response {
-    let (widget_id, rect) = ui.allocate_space(egui::vec2(width, 40.0));
+    let (widget_id, rect) = ui.allocate_space(egui::vec2(width, CONTROL_HEIGHT));
     let fill = if ui.rect_contains_pointer(rect) {
         SURFACE
     } else {
@@ -513,6 +506,39 @@ fn picker_button(
     );
 
     ui.interact(rect, widget_id.with(id), egui::Sense::click())
+}
+
+fn picker_field(
+    ui: &mut egui::Ui,
+    label: &str,
+    text: &str,
+    width: f32,
+    id: egui::Id,
+    expanded: bool,
+) -> egui::Response {
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, PICKER_FIELD_HEIGHT),
+        egui::Layout::top_down(egui::Align::Min),
+        |ui| {
+            ui.set_min_height(PICKER_FIELD_HEIGHT);
+            field_label(ui, label, width);
+            ui.add_space(6.0);
+            picker_button(ui, text, width, id, expanded)
+        },
+    )
+    .inner
+}
+
+fn field_label(ui: &mut egui::Ui, text: &str, width: f32) {
+    ui.allocate_ui_with_layout(
+        egui::vec2(width, FIELD_LABEL_HEIGHT),
+        egui::Layout::top_down(egui::Align::Min),
+        |ui| {
+            ui.set_min_width(width);
+            ui.set_min_height(FIELD_LABEL_HEIGHT);
+            ui.label(egui::RichText::new(text).size(11.0).strong().color(MUTED));
+        },
+    );
 }
 
 fn show_dropdown<T: Copy + PartialEq>(
@@ -646,6 +672,14 @@ fn window_control(ui: &mut egui::Ui, close: bool) -> bool {
         .clicked()
 }
 
+fn start_window_drag(ctx: &egui::Context, response: &egui::Response) {
+    let primary_pressed =
+        ctx.input(|input| input.pointer.button_pressed(egui::PointerButton::Primary));
+    if response.drag_started() || (primary_pressed && response.is_pointer_button_down_on()) {
+        ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+    }
+}
+
 fn copy_control(ui: &mut egui::Ui, rect: egui::Rect, enabled: bool) -> bool {
     let sense = if enabled {
         egui::Sense::click()
@@ -656,27 +690,24 @@ fn copy_control(ui: &mut egui::Ui, rect: egui::Rect, enabled: bool) -> bool {
     let color = if !enabled {
         MUTED.gamma_multiply(0.45)
     } else if response.hovered() {
-        ACCENT_HOVER
+        ACCENT
     } else {
         MUTED
     };
-    let center = rect.center();
-    let paper = egui::Rect::from_center_size(center + egui::vec2(0.0, 1.0), egui::vec2(12.0, 16.0));
-    ui.painter().rect_stroke(
-        paper,
-        egui::CornerRadius::same(2),
-        egui::Stroke::new(1.3_f32, color),
-        egui::StrokeKind::Inside,
-    );
-    let clip = egui::Rect::from_center_size(center + egui::vec2(0.0, -6.0), egui::vec2(7.0, 4.0));
-    ui.painter()
-        .rect_filled(clip, egui::CornerRadius::same(1), CONTROL);
-    ui.painter().rect_stroke(
-        clip,
-        egui::CornerRadius::same(1),
-        egui::Stroke::new(1.3_f32, color),
-        egui::StrokeKind::Inside,
-    );
+    for (offset, size) in [
+        (egui::vec2(13.0, 9.0), egui::vec2(12.0, 14.0)),
+        (egui::vec2(9.0, 12.0), egui::vec2(12.0, 14.0)),
+    ] {
+        let paper = egui::Rect::from_min_size(rect.min + offset, size);
+        ui.painter()
+            .rect_filled(paper, egui::CornerRadius::same(2), CONTROL);
+        ui.painter().rect_stroke(
+            paper,
+            egui::CornerRadius::same(2),
+            egui::Stroke::new(1.5_f32, color),
+            egui::StrokeKind::Inside,
+        );
+    }
 
     response.on_hover_text("Copy key").clicked()
 }
@@ -685,7 +716,7 @@ fn configure_style(ctx: &egui::Context) {
     let mut style = egui::Style::default();
     style.spacing.item_spacing = egui::vec2(10.0, 6.0);
     style.spacing.button_padding = egui::vec2(14.0, 9.0);
-    style.spacing.interact_size.y = 40.0;
+    style.spacing.interact_size.y = CONTROL_HEIGHT;
     style.visuals = egui::Visuals::dark();
     style.visuals.panel_fill = BACKGROUND;
     style.visuals.window_fill = BACKGROUND;
@@ -744,7 +775,12 @@ impl eframe::App for App {
                     .fill(SURFACE)
                     .stroke(egui::Stroke::new(1.0_f32, BORDER))
                     .corner_radius(egui::CornerRadius::same(14))
-                    .inner_margin(egui::Margin::same(22)),
+                    .inner_margin(egui::Margin {
+                        left: 22,
+                        right: 22,
+                        top: 0,
+                        bottom: 22,
+                    }),
             )
             .show(ctx, |ui| {
                 ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
@@ -752,16 +788,27 @@ impl eframe::App for App {
                         .inner_margin(egui::Margin::ZERO)
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.y = 0.0;
+                            let top_drag_response = ui.allocate_response(
+                                egui::vec2(ui.available_width(), 22.0),
+                                egui::Sense::click_and_drag(),
+                            );
+                            start_window_drag(ctx, &top_drag_response);
+                            let header = ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 0.0;
                                 if let Some(icon) = &game_icon {
-                                    ui.add(
+                                    let icon_response = ui.add(
                                         egui::Image::from_texture(icon)
                                             .fit_to_exact_size(egui::vec2(34.0, 34.0)),
                                     );
+                                    start_window_drag(
+                                        ctx,
+                                        &icon_response.interact(egui::Sense::click_and_drag()),
+                                    );
                                     ui.add_space(12.0);
                                 }
-                                ui.vertical(|ui| {
+                                let title = ui.vertical(|ui| {
+                                    ui.spacing_mut().item_spacing.y = 4.0;
                                     ui.label(
                                         egui::RichText::new(format!(
                                             "{} {} Keygen",
@@ -778,15 +825,17 @@ impl eframe::App for App {
                                             .color(MUTED),
                                     );
                                 });
+                                start_window_drag(
+                                    ctx,
+                                    &title.response.interact(egui::Sense::click_and_drag()),
+                                );
 
                                 let drag_width = (ui.available_width() - 62.0).max(0.0);
-                                let drag = ui.allocate_response(
-                                    egui::vec2(drag_width, 34.0),
+                                let drag_response = ui.allocate_response(
+                                    egui::vec2(drag_width, CONTROL_HEIGHT),
                                     egui::Sense::click_and_drag(),
                                 );
-                                if drag.drag_started() {
-                                    ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                                }
+                                start_window_drag(ctx, &drag_response);
                                 ui.add_space(6.0);
                                 if window_control(ui, false) {
                                     ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
@@ -796,6 +845,20 @@ impl eframe::App for App {
                                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                                 }
                             });
+                            let drag_rect = egui::Rect::from_min_max(
+                                header.response.rect.min,
+                                egui::pos2(
+                                    (header.response.rect.right() - 62.0)
+                                        .max(header.response.rect.left()),
+                                    header.response.rect.bottom(),
+                                ),
+                            );
+                            let drag_response = ui.interact(
+                                drag_rect,
+                                ui.make_persistent_id("window-titlebar-drag"),
+                                egui::Sense::click_and_drag(),
+                            );
+                            start_window_drag(ctx, &drag_response);
 
                             ui.add_space(12.0);
                             let fields_width = ui.available_width();
@@ -803,75 +866,53 @@ impl eframe::App for App {
                             let version_width = fields_width - game_width - 10.0;
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 0.0;
-                                ui.allocate_ui_with_layout(
-                                    egui::vec2(game_width, 62.0),
-                                    egui::Layout::top_down(egui::Align::Min),
-                                    |ui| {
-                                        ui.label(
-                                            egui::RichText::new("Game")
-                                                .size(11.0)
-                                                .strong()
-                                                .color(MUTED),
-                                        );
-                                        ui.add_space(6.0);
-                                        let response = picker_button(
-                                            ui,
-                                            selected_game.name(),
-                                            game_width,
-                                            egui::Id::new("game-picker"),
-                                            self.game_dropdown_open,
-                                        );
-                                        if response.clicked() {
-                                            self.game_dropdown_open = !self.game_dropdown_open;
-                                            self.version_dropdown_open = false;
-                                        }
-                                        if self.game_dropdown_open {
-                                            game_anchor = Some(response.rect);
-                                        }
-                                    },
+                                let response = picker_field(
+                                    ui,
+                                    "Game",
+                                    selected_game.name(),
+                                    game_width,
+                                    egui::Id::new("game-picker"),
+                                    self.game_dropdown_open,
                                 );
+                                if response.clicked() {
+                                    self.game_dropdown_open = !self.game_dropdown_open;
+                                    self.version_dropdown_open = false;
+                                }
+                                if self.game_dropdown_open {
+                                    game_anchor = Some(response.rect);
+                                }
                                 ui.add_space(10.0);
-                                ui.allocate_ui_with_layout(
-                                    egui::vec2(version_width, 62.0),
-                                    egui::Layout::top_down(egui::Align::Min),
-                                    |ui| {
-                                        ui.label(
-                                            egui::RichText::new("Version")
-                                                .size(11.0)
-                                                .strong()
-                                                .color(MUTED),
-                                        );
-                                        ui.add_space(6.0);
-                                        let response = picker_button(
-                                            ui,
-                                            &selected_version,
-                                            version_width,
-                                            egui::Id::new("version-picker"),
-                                            self.version_dropdown_open,
-                                        );
-                                        if response.clicked() {
-                                            self.version_dropdown_open =
-                                                !self.version_dropdown_open;
-                                            self.game_dropdown_open = false;
-                                        }
-                                        if self.version_dropdown_open {
-                                            version_anchor = Some(response.rect);
-                                        }
-                                    },
+                                let response = picker_field(
+                                    ui,
+                                    "Version",
+                                    &selected_version,
+                                    version_width,
+                                    egui::Id::new("version-picker"),
+                                    self.version_dropdown_open,
                                 );
+                                if response.clicked() {
+                                    self.version_dropdown_open = !self.version_dropdown_open;
+                                    self.game_dropdown_open = false;
+                                }
+                                if self.version_dropdown_open {
+                                    version_anchor = Some(response.rect);
+                                }
                             });
 
                             ui.add_space(10.0);
+                            let key_label_width = ui.available_width();
+                            field_label(ui, "Key", key_label_width);
+                            ui.add_space(6.0);
                             egui::Frame::new()
                                 .fill(CONTROL)
                                 .stroke(egui::Stroke::new(1.0_f32, BORDER))
                                 .corner_radius(egui::CornerRadius::same(9))
-                                .inner_margin(egui::Margin::symmetric(7, 6))
+                                .inner_margin(egui::Margin::symmetric(7, 2))
                                 .show(ui, |ui| {
-                                    ui.set_min_height(40.0);
+                                    ui.set_min_height(KEY_CONTENT_HEIGHT);
                                     let row_width = ui.available_width();
                                     ui.allocate_ui_with_layout(
-                                        egui::vec2(row_width, 38.0),
+                                        egui::vec2(row_width, KEY_CONTENT_HEIGHT),
                                         egui::Layout::left_to_right(egui::Align::Center),
                                         |ui| {
                                             ui.spacing_mut().item_spacing.x = 2.0;
@@ -884,7 +925,7 @@ impl eframe::App for App {
                                             };
                                             for (index, part) in parts.iter().enumerate() {
                                                 ui.add_sized(
-                                                    [block_width, 38.0],
+                                                    [block_width, KEY_CONTENT_HEIGHT],
                                                     egui::Label::new(
                                                         egui::RichText::new(*part)
                                                             .font(egui::FontId::monospace(12.0))
@@ -899,7 +940,7 @@ impl eframe::App for App {
                                                 );
                                                 if index < 4 {
                                                     ui.add_sized(
-                                                        [8.0, 38.0],
+                                                        [8.0, KEY_CONTENT_HEIGHT],
                                                         egui::Label::new(
                                                             egui::RichText::new("–")
                                                                 .size(11.0)
@@ -910,7 +951,7 @@ impl eframe::App for App {
                                                 }
                                             }
                                             let (copy_rect, _) = ui.allocate_exact_size(
-                                                egui::vec2(32.0, 34.0),
+                                                egui::vec2(32.0, KEY_CONTENT_HEIGHT),
                                                 egui::Sense::hover(),
                                             );
                                             if copy_control(ui, copy_rect, !key.is_empty()) {
@@ -934,7 +975,7 @@ impl eframe::App for App {
                                 .stroke(egui::Stroke::NONE)
                                 .corner_radius(egui::CornerRadius::same(9));
                                 if ui
-                                    .add_sized([actions_width - 94.0, 40.0], generate)
+                                    .add_sized([actions_width - 94.0, CONTROL_HEIGHT], generate)
                                     .clicked()
                                 {
                                     self.generate();
@@ -946,7 +987,7 @@ impl eframe::App for App {
                                 .fill(CONTROL)
                                 .stroke(egui::Stroke::new(1.0_f32, BORDER))
                                 .corner_radius(egui::CornerRadius::same(9));
-                                if ui.add_sized([84.0, 40.0], clear).clicked() {
+                                if ui.add_sized([84.0, CONTROL_HEIGHT], clear).clicked() {
                                     self.clear();
                                 }
                             });
@@ -969,11 +1010,15 @@ impl eframe::App for App {
                                 .halign(egui::Align::Center)
                                 .truncate(),
                             );
-                            ui.add_space((ui.available_height() - 14.0).max(4.0));
-                            ui.label(
-                                egui::RichText::new(format!("by caedo · v{APP_VERSION}"))
-                                    .size(11.0)
-                                    .color(MUTED),
+                            ui.add_space(2.0);
+                            ui.add_sized(
+                                [ui.available_width(), 16.0],
+                                egui::Label::new(
+                                    egui::RichText::new(format!("v{APP_VERSION}"))
+                                        .size(11.0)
+                                        .color(MUTED),
+                                )
+                                .halign(egui::Align::Center),
                             );
                         });
                 });
@@ -1070,8 +1115,8 @@ fn attach_parent_console() -> io::Result<()> {
 fn run_gui() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([390.0, 360.0])
-            .with_min_inner_size([390.0, 360.0])
+            .with_inner_size([390.0, 318.0])
+            .with_min_inner_size([390.0, 318.0])
             .with_resizable(false)
             .with_decorations(false)
             .with_transparent(true),
@@ -1157,8 +1202,25 @@ mod tests {
         assert_eq!(app.key, "old key");
         app.select_game(Game::Cod2);
         assert!(app.key.is_empty());
-        assert_eq!(app.status, "Key cleared: CoD keys do not work in CoD 2.");
+        assert!(app.status.is_empty());
+        assert_eq!(app.status_expires_at, None);
         assert_eq!(app.version, "1.0");
+    }
+
+    #[test]
+    fn clearing_a_key_does_not_set_a_status_message() {
+        let mut app = App {
+            key: "ABCD-EFGH-JKLM-NPQR-1234".to_owned(),
+            status: "Copied to clipboard.".to_owned(),
+            status_expires_at: Some(Instant::now() + Duration::from_secs(3)),
+            ..Default::default()
+        };
+
+        app.clear();
+
+        assert!(app.key.is_empty());
+        assert!(app.status.is_empty());
+        assert_eq!(app.status_expires_at, None);
     }
 
     #[test]
