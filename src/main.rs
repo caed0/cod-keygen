@@ -716,6 +716,10 @@ fn configure_style(ctx: &egui::Context) {
 }
 
 impl eframe::App for App {
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        egui::Color32::TRANSPARENT.to_normalized_gamma_f32()
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         if let Some(delay) = self.status_repaint_delay(Instant::now()) {
             ctx.request_repaint_after(delay);
@@ -947,22 +951,24 @@ impl eframe::App for App {
                                 }
                             });
 
-                            if !status.is_empty() {
-                                ui.add_space(4.0);
-                                let status_color = if status.starts_with("Could not") {
-                                    DANGER
-                                } else {
-                                    SUCCESS
-                                };
-                                ui.add_sized(
-                                    [ui.available_width(), 16.0],
-                                    egui::Label::new(
-                                        egui::RichText::new(&status).size(11.0).color(status_color),
-                                    )
-                                    .halign(egui::Align::Center)
-                                    .truncate(),
-                                );
-                            }
+                            ui.add_space(4.0);
+                            let (status_color, status_text) = if status.is_empty() {
+                                (MUTED, "")
+                            } else if status.starts_with("Could not") {
+                                (DANGER, status.as_str())
+                            } else {
+                                (SUCCESS, status.as_str())
+                            };
+                            ui.add_sized(
+                                [ui.available_width(), 16.0],
+                                egui::Label::new(
+                                    egui::RichText::new(status_text)
+                                        .size(11.0)
+                                        .color(status_color),
+                                )
+                                .halign(egui::Align::Center)
+                                .truncate(),
+                            );
                             ui.add_space((ui.available_height() - 14.0).max(4.0));
                             ui.label(
                                 egui::RichText::new(format!("by caedo · v{APP_VERSION}"))
@@ -1089,6 +1095,13 @@ mod tests {
     fn crc_matches_reference_vectors() {
         assert_eq!(crc16(b"123456789"), 0xBB3D);
         assert_eq!(crc16(b"ELWWAP3W5L7WJEEU"), 0x2E3E);
+    }
+
+    #[test]
+    fn frameless_window_uses_a_transparent_clear_color() {
+        let clear_color =
+            <App as eframe::App>::clear_color(&App::default(), &egui::Visuals::dark());
+        assert_eq!(clear_color[3], 0.0);
     }
 
     #[test]
