@@ -5,6 +5,7 @@ use std::io::{self, Write};
 use std::time::{Duration, Instant};
 
 const TITLE: &str = "CoD Keygen";
+const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 const BACKGROUND: egui::Color32 = egui::Color32::from_rgb(15, 19, 25);
 const SURFACE: egui::Color32 = egui::Color32::from_rgb(25, 31, 40);
 const CONTROL: egui::Color32 = egui::Color32::from_rgb(19, 24, 32);
@@ -539,6 +540,55 @@ fn load_game_icon(
     ))
 }
 
+fn window_control(ui: &mut egui::Ui, close: bool) -> bool {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(26.0, 26.0), egui::Sense::click());
+    if response.hovered() {
+        let fill = if close {
+            egui::Color32::from_rgb(182, 54, 54)
+        } else {
+            CONTROL
+        };
+        ui.painter()
+            .rect_filled(rect, egui::CornerRadius::same(6), fill);
+    }
+
+    let color = if close && response.hovered() {
+        TEXT
+    } else {
+        MUTED
+    };
+    let center = rect.center();
+    if close {
+        let half = 4.0;
+        ui.painter().line_segment(
+            [
+                center + egui::vec2(-half, -half),
+                center + egui::vec2(half, half),
+            ],
+            egui::Stroke::new(1.5_f32, color),
+        );
+        ui.painter().line_segment(
+            [
+                center + egui::vec2(half, -half),
+                center + egui::vec2(-half, half),
+            ],
+            egui::Stroke::new(1.5_f32, color),
+        );
+    } else {
+        ui.painter().line_segment(
+            [
+                center + egui::vec2(-5.0, 2.0),
+                center + egui::vec2(5.0, 2.0),
+            ],
+            egui::Stroke::new(1.5_f32, color),
+        );
+    }
+
+    response
+        .on_hover_text(if close { "Close" } else { "Minimize" })
+        .clicked()
+}
+
 fn copy_control(ui: &mut egui::Ui, rect: egui::Rect, enabled: bool) -> bool {
     let sense = if enabled {
         egui::Sense::click()
@@ -630,14 +680,14 @@ impl eframe::App for App {
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
-                    .fill(BACKGROUND)
+                    .fill(egui::Color32::TRANSPARENT)
                     .inner_margin(egui::Margin::ZERO),
             )
             .show(ctx, |ui| {
                 let card_width = ui.available_width().min(390.0);
                 let content_width = (card_width - 46.0).max(0.0);
                 ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
-                    ui.add_space((ui.available_height() - 320.0).max(0.0) * 0.5);
+                    ui.add_space((ui.available_height() - 344.0).max(0.0) * 0.5);
                     egui::Frame::new()
                         .fill(SURFACE)
                         .stroke(egui::Stroke::new(1.0_f32, BORDER))
@@ -646,11 +696,13 @@ impl eframe::App for App {
                         .show(ui, |ui| {
                             ui.set_width(content_width);
                             ui.horizontal(|ui| {
+                                ui.spacing_mut().item_spacing.x = 0.0;
                                 if let Some(icon) = &game_icon {
                                     ui.add(
                                         egui::Image::from_texture(icon)
                                             .fit_to_exact_size(egui::vec2(34.0, 34.0)),
                                     );
+                                    ui.add_space(12.0);
                                 }
                                 ui.vertical(|ui| {
                                     ui.label(
@@ -669,6 +721,23 @@ impl eframe::App for App {
                                             .color(MUTED),
                                     );
                                 });
+
+                                let drag_width = (ui.available_width() - 58.0).max(0.0);
+                                let drag = ui.allocate_response(
+                                    egui::vec2(drag_width, 34.0),
+                                    egui::Sense::click_and_drag(),
+                                );
+                                if drag.drag_started() {
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                                }
+                                ui.add_space(6.0);
+                                if window_control(ui, false) {
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+                                }
+                                ui.add_space(4.0);
+                                if window_control(ui, true) {
+                                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                                }
                             });
 
                             ui.add_space(18.0);
@@ -843,6 +912,12 @@ impl eframe::App for App {
                                 .halign(egui::Align::Center)
                                 .truncate(),
                             );
+                            ui.add_space(8.0);
+                            ui.label(
+                                egui::RichText::new(format!("by caedo · v{APP_VERSION}"))
+                                    .size(11.0)
+                                    .color(MUTED),
+                            );
                         });
                 });
             });
@@ -938,9 +1013,11 @@ fn attach_parent_console() -> io::Result<()> {
 fn run_gui() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([420.0, 360.0])
-            .with_min_inner_size([420.0, 360.0])
-            .with_resizable(false),
+            .with_inner_size([390.0, 380.0])
+            .with_min_inner_size([390.0, 380.0])
+            .with_resizable(false)
+            .with_decorations(false)
+            .with_transparent(true),
         ..Default::default()
     };
     eframe::run_native(

@@ -28,10 +28,10 @@ platform's X11 and Wayland development libraries. For cross-compilation, install
 the desired Rust target and an appropriate linker, then pass
 `--target <target-triple>` to Cargo.
 
-The standalone browser version is available as `index.html` in the repository
-and as `cod-keygen.html` in each GitHub release. Open it directly in a
-browser; it needs no installation or network connection. Its usage and the
-background research are documented below.
+Each GitHub release also includes `cod-keygen.html`, a self-contained browser
+version of the key generator. Open it directly in a browser; it needs no
+installation or network connection. The source page is `index.html`, and its
+usage and the background research are documented below.
 
 ## Command-line usage
 
