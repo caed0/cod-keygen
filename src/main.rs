@@ -680,21 +680,17 @@ impl eframe::App for App {
         egui::CentralPanel::default()
             .frame(
                 egui::Frame::new()
-                    .fill(egui::Color32::TRANSPARENT)
-                    .inner_margin(egui::Margin::ZERO),
+                    .fill(SURFACE)
+                    .stroke(egui::Stroke::new(1.0_f32, BORDER))
+                    .corner_radius(egui::CornerRadius::same(14))
+                    .inner_margin(egui::Margin::same(22)),
             )
             .show(ctx, |ui| {
-                let card_width = ui.available_width().min(390.0);
-                let content_width = (card_width - 46.0).max(0.0);
                 ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| {
-                    ui.add_space((ui.available_height() - 344.0).max(0.0) * 0.5);
                     egui::Frame::new()
-                        .fill(SURFACE)
-                        .stroke(egui::Stroke::new(1.0_f32, BORDER))
-                        .corner_radius(egui::CornerRadius::same(14))
-                        .inner_margin(egui::Margin::same(22))
+                        .inner_margin(egui::Margin::ZERO)
                         .show(ui, |ui| {
-                            ui.set_width(content_width);
+                            ui.set_width(ui.available_width());
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 0.0;
                                 if let Some(icon) = &game_icon {
@@ -740,7 +736,7 @@ impl eframe::App for App {
                                 }
                             });
 
-                            ui.add_space(18.0);
+                            ui.add_space(12.0);
                             let fields_width = ui.available_width();
                             let game_width = (fields_width - 10.0) * (2.0 / 3.0);
                             let version_width = fields_width - game_width - 10.0;
@@ -804,7 +800,7 @@ impl eframe::App for App {
                                 );
                             });
 
-                            ui.add_space(14.0);
+                            ui.add_space(10.0);
                             egui::Frame::new()
                                 .fill(CONTROL)
                                 .stroke(egui::Stroke::new(1.0_f32, BORDER))
@@ -863,7 +859,7 @@ impl eframe::App for App {
                                     );
                                 });
 
-                            ui.add_space(14.0);
+                            ui.add_space(10.0);
                             let actions_width = ui.available_width();
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = 0.0;
@@ -894,7 +890,7 @@ impl eframe::App for App {
                                 }
                             });
 
-                            ui.add_space(8.0);
+                            ui.add_space(4.0);
                             let (status_color, status_text) = if status.is_empty() {
                                 (MUTED, "")
                             } else if status.starts_with("Could not") {
@@ -912,7 +908,7 @@ impl eframe::App for App {
                                 .halign(egui::Align::Center)
                                 .truncate(),
                             );
-                            ui.add_space(8.0);
+                            ui.add_space((ui.available_height() - 14.0).max(4.0));
                             ui.label(
                                 egui::RichText::new(format!("by caedo · v{APP_VERSION}"))
                                     .size(11.0)
